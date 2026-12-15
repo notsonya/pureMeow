@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Moth API test</title>
+<style>
+  body { font: 12px 'Courier New', monospace; background: #0c0c0c; color: #e5e5e5; padding: 20px; }
+  input { width: 420px; padding: 6px; background: #181818; color: #e5e5e5; border: 1px solid #333; }
+  button { padding: 6px 10px; margin: 4px 4px 4px 0; background: transparent; color: #fff; border: 1px solid #555; cursor: pointer; }
+  button:hover { background: #222; }
+  pre { background: #121212; border: 1px solid #262626; padding: 10px; white-space: pre-wrap; min-height: 200px; }
+</style>
+</head>
+<body>
+<h3>Moth API connectivity test</h3>
+<p>API key (<code>moth_...</code>): <input id="key" type="password" placeholder="moth_..."></p>
+<button id="btnMe">1. check key (/me)</button>
+<button id="btnGraph">2. graph-v1 → Chladni params</button>
+<button id="btnRng">3. comet-qrng-v1 floats</button>
+<pre id="log"></pre>
+
+<script src="moth.js"></script>
+<script>
+const log = (...a) => { document.getElementById('log').textContent += a.join(' ') + '\n'; };
+const client = () => {
+  const k = document.getElementById('key').value.trim();
+  try { sessionStorage.setItem('moth_key', k); } catch (e) {}
+  return new MothQuantum({ apiKey: k });
+};
+try { document.getElementById('key').value = sessionStorage.getItem('moth_key') || ''; } catch (e) {}
+
+async function guard(label, fn) {
+  log(`\n> ${label}...`);
+  const t = performance.now();
+  try { await fn(); log(`  done in ${((performance.now() - t) / 1000).toFixed(1)}s`); }
+  catch (e) { log('  ERROR: ' + e.message + '\n  (if this is a network/CORS error, see the proxy note)'); }
+}
+
+btnMe.onclick = () => guard('GET /me', async () => {
+  const me = await client().me();
+  log('  id:', me.id, '| features:', (me.features || []).join(', '));
+});
+
+btnGraph.onclick = () => guard('graph-v1', async () => {
+  const bloch = await client().fetchBloch({ numQubits: 4 });
+  log('  bloch:', JSON.stringify(bloch.map(v => ({ X: +v.X.toFixed(2), Y: +v.Y.toFixed(2), Z: +v.Z.toFixed(2) }))));
+  log('  mapped params:', JSON.stringify(QuantumDrive.mapBloch(bloch)));
+});
+
+btnRng.onclick = () => guard('comet-qrng-v1', async () => {
+  const { floats, certificate } = await client().fetchFloats(256);
+  log('  got', floats?.length, 'floats; first 5:', floats?.slice(0, 5).map(x => x.toFixed(4)).join(', '));
+  log('  certificate grade:', certificate?.grade, '(emu = simulator baseline, uncertified)');
+});
+</script>
+</body>
+</html>

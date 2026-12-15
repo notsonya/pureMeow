@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Moth API test</title>
+<style>
+  body { font: 12px 'Courier New', monospace; background: #0c0c0c; color: #e5e5e5; padding: 20px; }
+  input { width: 420px; padding: 6px; background: #181818; color: #e5e5e5; border: 1px solid #333; }
+  button { padding: 6px 10px; margin: 4px 4px 4px 0; background: transparent; color: #fff; border: 1px solid #555; cursor: pointer; }
+  button:hover { background: #222; }
+  pre { background: #121212; border: 1px solid #262626; padding: 10px; white-space: pre-wrap; min-height: 200px; }
+</style>
+</head>
+<body>
+<h3>Moth API connectivity test</h3>
+<p>API key (<code>moth_...</code>): <input id="key" type="password" placeholder="moth_..."></p>
+<button id="btnMe">1. check key (/me)</button>
+<button id="btnGraph">2. graph-v1 → measured counts</button>
+<button id="btnRng">3. comet-qrng-v1 seed</button>
+<button id="btnOps">4. graph-v1 operations diagnostic</button>
+<pre id="log"></pre>
+
+<script src="moth.js"></script>
+<script>
+const log = (...a) => { document.getElementById('log').textContent += a.join(' ') + '\n'; };
+let heldKey = '';
+const client = () => {
+  const k = document.getElementById('key').value.trim();
+  if (k) {
+    heldKey = k;
+    document.getElementById('key').value = '';
+  }
+  if (!heldKey) throw new Error('enter api key first');
+  return new MothQuantum({ apiKey: heldKey });
+};
+
+async function guard(label, fn) {
+  log(`\n> ${label}...`);
+  const t = performance.now();
+  try { await fn(); log(`  done in ${((performance.now() - t) / 1000).toFixed(1)}s`); }
+  catch (e) { log('  ERROR: ' + e.message + '\n  (if this is a network/CORS error, see the proxy note)'); }
+}
+
+btnMe.onclick = () => guard('GET /me', async () => {
+  const me = await client().me();
+  log('  id:', me.id, '| features:', (me.features || []).join(', '));
+});
+
+btnGraph.onclick = () => guard('graph-v1', async () => {
+  const { counts } = await client().fetchCounts({
+    operations: QuantumDrive.buildOps(Math.PI / 2, 0, true),
+    numQubits: 2,
+    shots: 1024,
+    mode: 'emu'
+  });
+  log('  counts:', JSON.stringify(counts));
+});
+
+btnRng.onclick = () => guard('comet-qrng-v1', async () => {
+  const { seed, certificate, backend } = await client().fetchSeed('emu');
+  log('  got 16-byte seed:', Array.from(seed, word => word.toString(16).padStart(8, '0')).join(''));
+  log('  certificate:', certificate?.grade || 'no certificate returned', '| backend:', backend || 'unspecified');
+});
+
+document.getElementById('btnOps').onclick = () => guard('graph-v1 operations diagnostic', async () => {
+  const { counts } = await client().fetchCounts({
+    operations: QuantumDrive.buildOps(Math.PI, 0, false),
+    numQubits: 2,
+    shots: 1024,
+    mode: 'emu'
+  });
+  if (!counts) throw new Error('graph-v1 returned no two-qubit counts');
+  const [key, count] = Object.entries(counts).sort((a, b) => b[1] - a[1])[0];
+  const order = key === '10' ? 'qubit-0-leftmost' : key === '01' ? 'qubit-1-leftmost' : 'inconclusive';
+  log('  counts:', JSON.stringify(counts));
+  log('  dominant key:', key, 'count:', count, '| bit order:', order);
+});
+</script>
+</body>
+</html>

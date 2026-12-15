@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>pureMeow</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        /* ─── THEME VARIATIONS ─── */
+        :root {
+            /* Dark Mode (Default) */
+            --bg: #0c0c0c;
+            --surface: #121212;
+            --border: #262626;
+            --border-light: #1c1c1c;
+            --text-primary: #e5e5e5;
+            --text-secondary: #ffffff;
+            --text-muted: #737373;
+   
+            --node-fill: #181818;
+            --select-arrow: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23737373'/%3E%3C/svg%3E";
+        }
+
+        body.light-mode {
+            /* Light Mode Toggle */
+            --bg: #ffffff;
+            --surface: #ffffff;
+            --border: #000000;
+            --border-light: #e0e0e0;
+            --text-primary: #191919;
+            --text-secondary: #000000;
+            --text-muted: #666666;
+            --accent: #d85a30;
+            --node-fill: #f8f8f8;
+            --select-arrow: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M0 0l4 5 4-5z' fill='%23a0a0a0'/%3E%3C/svg%3E";
+        }
+
+        body {
+            font-family: 'Courier New', monospace;
+            background: var(--bg);
+            color: var(--text-primary);
+            overflow: hidden;
+            font-size: 11px;
+            letter-spacing: 0.02em;
+            transition: background 0.15s ease, color 0.15s ease;
+        }
+
+        .container { 
+            display: flex; 
+            width: 100vw; 
+            height: 100vh; 
+            position: relative; 
+            overflow: hidden;
+        }
+
+        .display-area { 
+            flex: 1; 
+            position: relative; 
+            background: var(--bg); 
+            overflow: hidden; 
+            height: 100%;
+        }
+
+        #mainCanvas { display: block; width: 100%; height: 100%; position: relative; z-index: 10; }
+
+        .video-overlay {
+            position: absolute; top: 0; left: 0;
+            width: 100%; height: 100%;
+            opacity: 0;
+            transition: opacity 0.8s ease-in-out;
+            object-fit: cover;
+            pointer-events: none;
+            z-index: 1;
+        }
+        
+        /* ─── CORNER INTERFACE CONTROLS ─── */
+        .corner-controls {
+            position: absolute;
+            top: 12px;
+            right: 16px;
+            display: flex;
+            gap: 6px;
+            z-index: 100;
+        }
+
+        .action-btn {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            color: var(--text-primary);
+            padding: 4px 8px;
+            font-family: 'Courier New', monospace;
+            font-size: 9px;
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            transition: background 0.1s, color 0.1s;
+        }
+        .action-btn:hover {
+            background: var(--text-primary);
+            color: var(--surface);
+            border-color: var(--text-primary);
+        }
+
+        /* ─── COLLAPSIBLE DRAWER SYSTEM ─── */
+        .control-panel {
+            width: 320px;
+            background: var(--surface);
+            border-left: 1px solid var(--border);
+            display: flex; 
+            flex-direction: column;
+            overflow-y: auto; 
+            overflow-x: hidden;
+            height: 100%;
+            flex-shrink: 0;
+            transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1), margin-right 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+            z-index: 90;
+        }
+
+        .control-panel.collapsed {
+            margin-right: -320px;
+            transform: translateX(320px);
+        }
+
+        .control-panel::-webkit-scrollbar { width: 4px; }
+        .control-panel::-webkit-scrollbar-thumb { background: var(--border); }
+        
+        .panel-header {
+            padding: 16px 20px 14px;
+            border-bottom: 1px solid var(--border);
+            display: flex; align-items: baseline; justify-content: space-between;
+            position: sticky; top: 0; background: var(--surface); z-index: 10;
+        }
+        .panel-title { font-size: 10px; text-transform: uppercase; letter-spacing: 0.12em; }
+        .panel-sub { font-size: 9px; color: var(--text-muted); }
+        .status-bar { display: flex; align-items: center; gap: 6px; }
+        .status-pill {
+            font-size: 8px; text-transform: uppercase; letter-spacing: 0.1em;
+            padding: 2px 6px; border: 1px solid var(--border);
+            color: var(--text-muted);
+        }
+        .status-pill.live { border-color: var(--accent); color: var(--accent); }
+        .section { padding: 14px 20px; border-bottom: 1px solid var(--border-light); }
+        .section-label {
+            font-size: 8px; text-transform: uppercase; letter-spacing: 0.14em;
+            color: var(--text-muted); margin-bottom: 10px;
+        }
+        .node-block {
+            background: var(--node-fill); border: 1px solid var(--border);
+            padding: 8px 10px; margin-bottom: 6px; position: relative;
+        }
+        .spectrum-container {
+            height: 60px; background: var(--node-fill); border: 1px solid var(--border);
+            display: flex; align-items: flex-end; gap: 1.5px; padding: 4px 4px 0; overflow: hidden;
+        }
+        .spectrum-bar { flex: 1; background: var(--text-primary); min-height: 1px; }
+        
+        select {
+            width: 100%; background: var(--node-fill); border: 1px solid var(--border);
+            color: var(--text-primary); padding: 6px 22px 6px 8px;
+            font-family: 'Courier New', monospace; font-size: 10px;
+            border-radius: 0; cursor: pointer; appearance: none;
+            background-image: var(--select-arrow);
+            background-repeat: no-repeat; background-position: right 8px center;
+        }
+        select:focus { outline: none; border-color: var(--text-secondary); }
+        button {
+            background: transparent; border: 1px solid var(--border);
+            color: var(--text-secondary); padding: 7px 10px;
+            font-family: 'Courier New', monospace; font-size: 9px;
+            text-transform: uppercase; letter-spacing: 0.1em;
+            cursor: pointer; border-radius: 0; transition: all 0.1s;
+        }
+        button:hover { background: var(--node-fill); color: var(--text-primary); border-color: var(--text-primary); }
+        button:active { opacity: 0.6; }
+        button.btn-wide { width: 100%; }
+        button.is-recording { border-color: var(--accent); color: var(--accent); }
+        button.is-active { background: var(--text-primary); color: var(--surface); border-color: var(--text-primary); }
+        .btn-row { display: flex; gap: 6px; }
+        .btn-row button { flex: 1; }
+        input[type="range"] {
+            width: 100%; height: 1px; appearance: none;
+            background: var(--border); border-radius: 0; outline: none; cursor: pointer; display: block;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            appearance: none; width: 9px; height: 9px;
+            background: var(--text-primary); border-radius: 50%; cursor: pointer;
+        }
+        input[type="text"], textarea {
+            width: 100%; background: var(--node-fill); border: 1px solid var(--border);
+            color: var(--text-primary); padding: 6px 8px;
+            font-family: 'Courier New', monospace; font-size: 9px;
+            border-radius: 0; outline: none; resize: none;
+        }
+        input[type="text"]::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 0.5; }
+        input[type="text"]:focus, textarea:focus { border-color: var(--text-secondary); }
+        .slider-meta { display: flex; justify-content: space-between; margin-bottom: 5px; font-size: 9px; }
+        .slider-name { color: var(--text-secondary); text-transform: uppercase; letter-spacing: 0.08em; }
+        .slider-val { color: var(--text-primary); font-weight: bold; }
+        .bpm-row { display: flex; align-items: baseline; gap: 6px; margin-bottom: 8px; }
+        .beat-dot {
+            width: 6px; height: 6px; border-radius: 50%;
+            background: var(--border); display: inline-block;
+            transition: background 0.05s;
+        }
+        .beat-dot.on { background: var(--accent); }
+        .bpm-num { font-size: 28px; letter-spacing: -0.02em; line-height: 1; }
+        .bpm-unit { font-size: 10px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; }
+        .status-grid {
+            display: grid; grid-template-columns: 1fr 1fr;
+            gap: 1px; background: var(--border-light); border: 1px solid var(--border-light);
+        }
+        .status-cell { background: var(--surface); padding: 6px 8px; }
+        .status-cell-label { font-size: 8px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.1em; margin-bottom: 2px; }
+        .status-cell-value { font-size: 14px; color: var(--text-primary); font-weight: bold; }
+        
+        .error-toast {
+            position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+            background: var(--text-primary); color: var(--surface);
+            padding: 8px 16px; font-size: 9px; letter-spacing: 0.08em;
+            text-transform: uppercase; opacity: 0; transition: opacity 0.2s;
+            pointer-events: none; z-index: 100;
+        }
+        .error-toast.show { opacity: 1; }
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.2} }
+
+        /* ── LIVE CODE OVERLAY ── */
+        .live-code-overlay {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            width: 480px;
+            min-width: 220px;
+            min-height: 120px;
+            max-width: calc(100vw - 340px);
+            max-height: calc(100vh - 40px);
+            background: rgba(0, 0, 0, 0);
+            border: 1px solid var(--border);
+            display: flex; flex-direction: column; z-index: 50;
+            font-family: 'Courier New', monospace; color: var(--text-primary);
+            overflow: hidden;
+        }
+        .live-code-header {
+            padding: 8px 12px; border-bottom: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+            cursor: move; user-select: none; font-size: 20px;
+            letter-spacing: 0.1em; text-transform: uppercase;
+            color: var(--text-secondary); flex-shrink: 0; background: rgba(127,127,127,0.05);
+        }
+        .live-code-title { display: flex; align-items: center; gap: 6px; }
+        .live-code-dot {
+            width: 5px; height: 5px; border-radius: 50%;
+            background: var(--accent); animation: blink 0.8s infinite;
+        }
+        .live-code-close { cursor: pointer; font-size: 12px; color: var(--text-secondary); opacity: 0.6; }
+        .live-code-close:hover { opacity: 1; }
+        #liveCodeOverlay {
+            flex: 1; padding: 8px 12px; background: transparent; border: none;
+            color: var(--text-primary); font-family: 'Courier New', monospace;
+            font-size: 30px; line-height: 1.5; overflow-y: auto; outline: none; resize: none;
+        }
+        .live-code-hint {
+            padding: 6px 12px; border-top: 1px solid var(--border-light);
+            font-size: 12px; color: var(--text-muted); line-height: 1.3;
+            flex-shrink: 0; background: rgba(127,127,127,0.03);
+        }
+        .live-code-hint strong { color: var(--text-secondary); }
+
+        /* ── RESIZE HANDLES ── */
+        .resize-handle { position: absolute; z-index: 10; }
+        .resize-handle.n  { top: -4px; left: 8px; right: 8px; height: 8px; cursor: n-resize; }
+        .resize-handle.s  { bottom: -4px; left: 8px; right: 8px; height: 8px; cursor: s-resize; }
+        .resize-handle.e  { right: -4px; top: 8px; bottom: 8px; width: 8px; cursor: e-resize; }
+        .resize-handle.w  { left: -4px; top: 8px; bottom: 8px; width: 8px; cursor: w-resize; }
+        .resize-handle.nw { top: -4px; left: -4px; width: 14px; height: 14px; cursor: nw-resize; }
+        .resize-handle.ne { top: -4px; right: -4px; width: 14px; height: 14px; cursor: ne-resize; }
+        .resize-handle.sw { bottom: -4px; left: -4px; width: 14px; height: 14px; cursor: sw-resize; }
+        .resize-handle.se { bottom: -4px; right: -4px; width: 14px; height: 14px; cursor: se-resize; }
+    </style>
+</head>
+<body>
+<div class="container">
+    <div class="display-area">
+        <canvas id="mainCanvas"></canvas>
+        <video id="videoLayerA" class="video-overlay" loop crossorigin="anonymous"></video>
+        <video id="videoLayerB" class="video-overlay" loop crossorigin="anonymous"></video>
+        <video id="videoSource" hidden autoplay muted playsinline></video>
+
+        <div class="corner-controls">
+            <button class="action-btn" id="themeToggleBtn">Theme</button>
+            <button class="action-btn" id="sidebarToggleBtn">Panel [-]</button>
+        </div>
+
+        <div class="live-code-overlay" id="liveCodeContainer">
+            <div class="resize-handle nw" data-dir="nw"></div><div class="resize-handle ne" data-dir="ne"></div>
+            <div class="resize-handle sw" data-dir="sw"></div><div class="resize-handle se" data-dir="se"></div>
+            <div class="resize-handle n"  data-dir="n"></div><div class="resize-handle s"  data-dir="s"></div>
+            <div class="resize-handle e"  data-dir="e"></div><div class="resize-handle w"  data-dir="w"></div>
+
+            <div class="live-code-header" id="liveCodeHeader">
+                <div class="live-code-title"><span class="live-code-dot"></span><span>  </span></div>
+                <span class="live-code-close" id="toggleLiveCode">✕</span>
+            </div>
+            <textarea id="liveCodeOverlay"></textarea>
+            <div class="live-code-hint"></div>
+        </div>
+    </div>
+
+    <div class="control-panel" id="controlPanel">
+        <div class="panel-header">
+            <span class="panel-title">pureMeow</span>
+            <div class="status-bar">
+                <span class="status-pill" id="audioStatusPill">no input</span>
+                <span class="panel-sub">v2.0</span>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-label">Audio input</div>
+            <div class="node-block" style="margin-bottom:8px;">
+                <select id="audioSourceSelect">
+                    <option value="microphone">microphone</option>
+                    <option value="system">system audio</option>
+                </select>
+            </div>
+            <button id="startAudioBtn" class="btn-wide">start audio</button>
+        </div>
+
+        <div class="section">
+            <div class="section-label">Video source</div>
+            <div class="node-block" style="margin-bottom:8px;">
+                <select id="videoInputSelect">
+                    <option value="">No Video</option>
+                </select>
+            </div>
+            <button id="refreshVideoDevicesBtn" class="btn-wide">refresh cameras</button>
+            <button id="startVideoBtn" class="btn-wide" style="margin-top:8px;">start camera</button>
+        </div>
+
+        <div class="section">
+            <div class="section-label">Frequency spectrum</div>
+            <div class="spectrum-container" id="spectrum"></div>
+            <div style="display:flex;justify-content:space-between;margin-top:4px;">
+                <span style="font-size:8px;color:var(--text-muted);">20hz</span>
+                <span style="font-size:8px;color:var(--text-muted);">20khz</span>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-label">Beat detection</div>
+            <div class="bpm-row">
+                <span class="beat-dot" id="beatDot"></span>
+                <span class="bpm-num" id="bpmValue">120</span>
+                <span class="bpm-unit">bpm</span>
+            </div>
+            <div style="margin-bottom:10px;">
+                <input type="range" id="bpm" min="60" max="200" step="1" value="120">
+            </div>
+            <div class="btn-row">
+                <button id="tapBeatBtn">tap beat</button>
+                <button id="triggerBeatBtn">trigger</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-label">Video overlay</div>
+            <div style="display: flex; gap: 4px; margin-bottom: 6px;">
+                <input type="text" id="videoUrl" placeholder="paste mp4 url..." style="flex: 1;">
+                <button id="loadVideoBtn" style="padding: 6px 8px;">load</button>
+            </div>
+            <div style="border-top: 1px dashed var(--border-light); margin: 8px 0; padding-top: 8px;">
+                <div style="font-size: 8px; text-transform: uppercase; color: var(--text-muted); margin-bottom: 4px;">Are.na Channel Source</div>
+                <input type="text" id="arenaChannel" placeholder="channel-slug..." style="margin-bottom:6px;">
+                <button id="loadArenaBtn" class="btn-wide" style="margin-bottom:6px;">Fetch Board Videos</button>
+                <select id="arenaVideoSelect" style="display: none; margin-bottom: 6px;">
+                    <option value="">-- select are.na video --</option>
+                </select>
+            </div>
+            <div style="margin-bottom:8px;">
+                <div class="slider-meta">
+                    <span class="slider-name">opacity</span>
+                    <span class="slider-val" id="videoOpacityValue">0.80</span>
+                </div>
+                <input type="range" id="videoOpacity" min="0" max="1" step="0.01" value="0.8">
+            </div>
+            <div class="btn-row">
+                <button id="playVideoBtn">play</button>
+                <button id="stopVideoBtn">stop</button>
+            </div>
+        </div>
+
+        <div class="section">
+            <div class="section-label">Quantum drive</div>
+            <input type="text" id="mothKey" placeholder="moth_... api key" autocomplete="off" style="margin-bottom:6px;">
+            <div class="btn-row" style="margin-bottom:6px;">
+                <button id="quantumToggleBtn">start</button>
+                <button id="quantumRandBtn" class="is-active">qrng jitter</button>
+                <button id="quantumParamBtn" class="is-active">drive m n a b</button>
+            </div>
+            <div style="font-size:9px;color:var(--text-muted);" id="quantumStatus">off</div>
+        </div>
+
+        <div class="section">
+            <div class="section-label">System</div>
+            <div class="status-grid">
+                <div class="status-cell">
+                    <div class="status-cell-label">fps</div>
+                    <div class="status-cell-value" id="fps">—</div>
+                </div>
+                <div class="status-cell">
+                    <div class="status-cell-label">avg</div>
+                    <div class="status-cell-value" id="avgLevel">0</div>
+                </div>
+                <div class="status-cell">
+                    <div class="status-cell-label">bass</div>
+                    <div class="status-cell-value" id="bassLevel">0</div>
+                </div>
+                <div class="status-cell">
+                    <div class="status-cell-label">whiskers</div>
+                    <div class="status-cell-value" id="midsLevel">0</div>
+                </div>
+                <div class="status-cell" style="grid-column:1/-1;">
+                    <div class="status-cell-label">highs</div>
+                    <div class="status-cell-value" id="highsLevel">0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="error-toast" id="errorToast"></div>
+
+<script src="live-lang.js"></script>
+<script src="moth.js"></script>
+<script>
+// ─── TOAST ────────────────────────────────────────────────────────────────
+function showToast(msg, dur = 3000) {
+    const t = document.getElementById('errorToast');
+    t.textContent = msg;
+    t.classList.add('show');
+    setTimeout(() => t.classList.remove('show'), dur);
+}
+
+// ─── ENGINE GLOBAL SEED CONFIG ────────────────────────────────────────────
+const params = { colorMix: "white", speed: 1.0, time: 0, m: 4, n: 3, a: 1, b: 1, vibrationStrength: 0.01, particleCount: 15000, opacity: 1 };
+window.params = params; 
+
+// ─── INTERFACE CONFIGURATION DECORATORS ───────────────────────────────────
+const controlPanel = document.getElementById('controlPanel');
+const sidebarToggleBtn = document.getElementById('sidebarToggleBtn');
+const themeToggleBtn = document.getElementById('themeToggleBtn');
+
+sidebarToggleBtn.addEventListener('click', () => {
+    controlPanel.classList.toggle('collapsed');
+    if (controlPanel.classList.contains('collapsed')) {
+        sidebarToggleBtn.textContent = 'Panel [+]';
+    } else {
+        sidebarToggleBtn.textContent = 'Panel [-]';
+    }
+    // Instantly resize active context canvas to fit viewport shifts
+    setTimeout(() => { if (window.renderer) window.renderer._resize(); }, 260);
+});
+
+themeToggleBtn.addEventListener('click', () => {
+    document.body.classList.toggle('light-mode');
+    // Clear back-buffers instantly so remnants match theme environment swap
+    if (window.renderer) {
+        window.renderer.initChladni(params.particleCount);
+    }
+});
+
+// ─── AUDIO ANALYZER ───────────────────────────────────────────────────────
+class AudioAnalyzer {
+    constructor() { this.ctx=null; this.analyser=null; this.data=null; this.stream=null; this.source=null; this.running=false; }
+
+    async start(sourceType) {
+        if (this.running) { this.stop(); return; }
+        try {
+            this._cleanup();
+            this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+            this.analyser = this.ctx.createAnalyser();
+            this.analyser.fftSize = 1024;
+            this.analyser.smoothingTimeConstant = 0.8;
+            this.data = new Uint8Array(this.analyser.frequencyBinCount);
+
+            let stream;
+            if (sourceType === 'microphone') {
+                stream = await navigator.mediaDevices.getUserMedia({
+                    audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false }
+                });
+            } else {
+                try {
+                    stream = await navigator.mediaDevices.getDisplayMedia({ audio: true, video: false });
+                } catch(e) {
+                    showToast('system audio unavailable — falling back to mic');
+                    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                }
+            }
+
+            this.stream = stream;
+            this.source = this.ctx.createMediaStreamSource(stream);
+            this.source.connect(this.analyser);
+            this.running = true;
+
+            const btn = document.getElementById('startAudioBtn');
+            btn.textContent = 'stop audio';
+            btn.classList.add('is-recording');
+            document.getElementById('audioStatusPill').textContent = 'live';
+            document.getElementById('audioStatusPill').classList.add('live');
+        } catch(err) {
+            showToast('audio error: ' + err.message);
+        }
+    }
+
+    _cleanup() {
+        if (this.source)  { try { this.source.disconnect(); } catch(e){} }
+        if (this.stream)  { this.stream.getTracks().forEach(t => t.stop()); }
+        if (this.ctx && this.ctx.state !== 'closed') { try { this.ctx.close(); } catch(e){} }
+        this.source = null; this.stream = null; this.ctx = null; this.analyser = null;
+    }
+
+    stop() {
+        this.running = false;
+        this._cleanup();
+        const btn = document.getElementById('startAudioBtn');
+        btn.textContent = 'start audio';
+        btn.classList.remove('is-recording');
+        document.getElementById('audioStatusPill').textContent = 'no input';
+        document.getElementById('audioStatusPill').classList.remove('live');
+    }
+
+    getFreq() {
+        if (!this.analyser) return null;
+        this.analyser.getByteFrequencyData(this.data);
+        return this.data;
+    }
+
+    _avg(d, s, e) { let sum = 0; for (let i = s; i < e; i++) sum += d[i]; return (sum / (e - s)) / 255; }
+    get bass()  { const d = this.getFreq(); return d ? this._avg(d, 0, Math.floor(d.length*0.1)) : 0; }
+    get mids()  { const d = this.getFreq(); return d ? this._avg(d, Math.floor(d.length*0.1), Math.floor(d.length*0.5)) : 0; }
+    get highs() { const d = this.getFreq(); return d ? this._avg(d, Math.floor(d.length*0.5), d.length) : 0; }
+    get avg()   { const d = this.getFreq(); return d ? this._avg(d, 0, d.length) : 0; }
+}
+
+// ─── PURE 2D CHLADNI RENDERER ─────────────────────────────────────────────
+class Renderer {
+    constructor(canvas) {
+        this.canvas = canvas;
+        this.ctx = canvas.getContext('2d', { alpha: true });
+        this.particles = [];
+        this.videoCanvas = document.createElement('canvas');
+        this.videoCtx = this.videoCanvas.getContext('2d');
+        this.feedbackCanvas = document.createElement('canvas');
+        this.feedbackCtx = this.feedbackCanvas.getContext('2d');
+        // Full-scene composite (arena video + webcam + particles) that the video effects run on
+        this.fxCanvas = document.createElement('canvas');
+        this.fxCtx = this.fxCanvas.getContext('2d', { willReadFrequently: true });
+        this.rawCanvas = document.createElement('canvas');   // un-effected copy, used by the dvd box
+        this.rawCtx = this.rawCanvas.getContext('2d');
+        this.initChladni(params.particleCount);
+        window.addEventListener('resize', () => this._resize());
+        this._resize();
+    }
+
+    initChladni(count) {
+        this.particles = [];
+        for (let i = 0; i < count; i++) {
+            this.particles.push({
+                x: Math.random(),
+                y: Math.random()
+            });
+        }
+        this.ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    }
+
+    _resize() {
+        this.canvas.width  = this.canvas.clientWidth;
+        this.canvas.height = this.canvas.clientHeight;
+        const targetW = Math.max(320, Math.min(640, Math.round(this.canvas.width / 2)));
+        const targetH = Math.max(180, Math.min(420, Math.round(this.canvas.height / 2)));
+        this.videoCanvas.width = targetW;
+        this.videoCanvas.height = targetH;
+
+        // Effect composite runs at the full screen resolution (no downscaling)
+        for (const c of [this.fxCanvas, this.rawCanvas, this.feedbackCanvas]) {
+            c.width = this.canvas.width;
+            c.height = this.canvas.height;
+        }
+        for (const cx of [this.fxCtx, this.rawCtx, this.feedbackCtx]) {
+            cx.imageSmoothingEnabled = true;
+            cx.imageSmoothingQuality = 'high';
+        }
+        this._frameBuf = null;
+    }
+
+    cymaticField(x, y) {
+        const pi = Math.PI;
+        return params.a * Math.sin(pi * params.n * x) * Math.sin(pi * params.m * y) +
+               params.b * Math.sin(pi * params.m * x) * Math.sin(pi * params.n * y);
+    }
+
+    renderVideo(video, bass, mids, highs, avg, time) {
+        const vw = this.videoCanvas.width;
+        const vh = this.videoCanvas.height;
+        const vctx = this.videoCtx;
+        vctx.clearRect(0, 0, vw, vh);
+        vctx.drawImage(video, 0, 0, vw, vh);
+
+        const webcamFrame = vctx.getImageData(0, 0, vw, vh);
+        const frame = new ImageData(new Uint8ClampedArray(webcamFrame.data), vw, vh);
+        const effects = window.CustomLiveCode?.getVideoEffects?.() || [];
+        const hasFeedback = effects.includes('feedback');
+        const dvdActive = effects.includes('dvd');
+        const blobActive = effects.includes('blob');
+        // apply standard effects first
+        if (effects.length) {
+            this.applyVideoEffects(frame, effects, { bass, mids, highs, avg, time });
+        }
+        vctx.putImageData(frame, 0, 0);
+
+        if (blobActive) {
+            this.renderBlobTracking(vctx, webcamFrame);
+        }
+
+        if (hasFeedback) {
+            const fctx = this.feedbackCtx;
+            fctx.globalAlpha = 0.65;
+            fctx.drawImage(this.feedbackCanvas, 0, 0, vw, vh);
+            fctx.globalAlpha = 0.08 + avg * 0.14;
+            fctx.drawImage(this.videoCanvas, 0, 0, vw, vh);
+            fctx.globalAlpha = 1;
+
+            const alpha = Math.min(0.8, 0.3 + avg * 0.4);
+            this.ctx.save();
+            this.ctx.globalAlpha = alpha;
+            this.ctx.drawImage(this.feedbackCanvas, 0, 0, this.canvas.width, this.canvas.height);
+            this.ctx.restore();
+        } else {
+            this.ctx.save();
+            this.ctx.globalAlpha = 1;
+            if (dvdActive) {
+                // when DVD effect is active, keep background black to avoid double video
+                this.ctx.fillStyle = '#000';
+                this.ctx.fillRect(0, 0, this.canvas.width, this.canvas.height);
+            } else {
+                this.ctx.drawImage(this.videoCanvas, 0, 0, this.canvas.width, this.canvas.height);
+            }
+            this.ctx.restore();
+        }
+
+        // draw DVD overlay after the frame has been painted so it is not overwritten
+        if (effects.includes('dvd')) {
+            if (!this._dvd) {
+                this._dvd = { x: 20, y: 20, xspeed: 6, yspeed: 6, w: Math.max(100, Math.floor(vw * 0.25)), h: Math.max(60, Math.floor(vh * 0.18)), color: 'rgb(255,255,255)' };
+            }
+            const d = this._dvd;
+            d.w = Math.max(100, Math.floor(vw * 0.25));
+            d.h = Math.max(60, Math.floor(vh * 0.18));
+            d.x += d.xspeed; d.y += d.yspeed;
+            let hit = false;
+            if (d.x + d.w >= vw) { d.x = vw - d.w; d.xspeed *= -1; hit = true; }
+            if (d.x <= 0) { d.x = 0; d.xspeed *= -1; hit = true; }
+            if (d.y + d.h >= vh) { d.y = vh - d.h; d.yspeed *= -1; hit = true; }
+            if (d.y <= 0) { d.y = 0; d.yspeed *= -1; hit = true; }
+            if (hit) {
+                const r = Math.floor(Math.random() * 255);
+                const g = Math.floor(Math.random() * 255);
+                const b = Math.floor(Math.random() * 255);
+                d.color = `rgb(${r},${g},${b})`;
+            }
+            // draw DVD box onto videoCanvas
+            vctx.save();
+            vctx.beginPath();
+            vctx.rect(d.x, d.y, d.w, d.h);
+            vctx.clip();
+            vctx.drawImage(video, 0, 0, vw, vh, d.x, d.y, d.w, d.h);
+            vctx.globalCompositeOperation = 'source-atop';
+            vctx.fillStyle = d.color;
+            vctx.globalAlpha = 0.35;
+            vctx.fillRect(d.x, d.y, d.w, d.h);
+            vctx.restore();
+
+            // copy only the DVD region to the main canvas (scaled)
+            const sx = d.x, sy = d.y, sw = d.w, sh = d.h;
+            const scaleX = this.canvas.width / vw;
+            const scaleY = this.canvas.height / vh;
+            const dx = Math.round(sx * scaleX), dy = Math.round(sy * scaleY), dw = Math.round(sw * scaleX), dh = Math.round(sh * scaleY);
+            this.ctx.save(); this.ctx.globalAlpha = 1; this.ctx.drawImage(this.videoCanvas, sx, sy, sw, sh, dx, dy, dw, dh); this.ctx.restore();
+        }
+    }
+
+    applyVideoEffects(frame, effects, context) {
+        for (const effect of effects) {
+            this.applyVideoEffect(frame, effect, context);
+        }
+    }
+
+    renderBlobTracking(vctx, frame) {
+        const width = frame.width;
+        const height = frame.height;
+        const data = frame.data;
+
+        if (!this._blobState || this._blobState.w !== width || this._blobState.h !== height) {
+            this._blobState = {
+                w: width,
+                h: height,
+                backgroundGray: this.frameToGray(data),
+                trails: {},
+                nextId: 0,
+                lastBlobs: []
+            };
+            return;
+        }
+
+        const state = this._blobState;
+        const mask = new Uint8Array(width * height);
+        const threshold = 26;
+        const background = state.backgroundGray;
+        for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+            const grayCurr = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+            const diff = Math.abs(grayCurr - background[p]);
+            mask[p] = diff > threshold ? 255 : 0;
+            const learnRate = diff > threshold ? 0.02 : 0.18;
+            background[p] += (grayCurr - background[p]) * learnRate;
+        }
+
+        const cleaned = this.dilateMask(this.erodeMask(mask, width, height, 1), width, height, 2);
+        const minArea = Math.max(120, width * height * 0.001);
+        const blobs = this.findBlobs(cleaned, width, height, minArea, width * height * 0.28);
+        state.trails = this.matchBlobs(state.trails, blobs.map(b => [b.cx, b.cy]));
+        state.lastBlobs = blobs;
+
+        // Draw overlay on the video canvas
+        vctx.save();
+        vctx.strokeStyle = '#00ff88';
+        vctx.lineWidth = 3;
+        vctx.fillStyle = 'rgba(0,255,136,0.32)';
+
+        if (blobs.length === 0) {
+            vctx.font = '16px Courier New';
+            vctx.fillStyle = 'rgba(0,255,136,0.8)';
+            vctx.fillText('BLOB TRACKING MODE', 12, 26);
+            vctx.fillStyle = 'rgba(0,255,136,0.32)';
+        }
+
+        for (const blob of blobs) {
+            vctx.strokeRect(blob.x, blob.y, blob.w, blob.h);
+            vctx.fillRect(blob.x, blob.y, blob.w, blob.h);
+            vctx.font = '12px Courier New';
+            vctx.fillStyle = '#00ff88';
+            vctx.fillText(`#${blob.id}`, blob.cx + 8, blob.cy - 8);
+            vctx.fillStyle = 'rgba(0,255,136,0.32)';
+        }
+
+        vctx.strokeStyle = 'rgba(0,255,136,0.8)';
+        vctx.lineWidth = 1;
+        for (const trail of Object.values(state.trails)) {
+            if (trail.length < 2) continue;
+            vctx.beginPath();
+            vctx.moveTo(trail[0].x, trail[0].y);
+            for (let i = 1; i < trail.length; i++) {
+                vctx.lineTo(trail[i].x, trail[i].y);
+            }
+            vctx.stroke();
+        }
+        vctx.restore();
+    }
+
+    frameToGray(data) {
+        const gray = new Float32Array(data.length / 4);
+        for (let i = 0, p = 0; i < data.length; i += 4, p++) {
+            gray[p] = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
+        }
+        return gray;
+    }
+
+    erodeMask(mask, width, height, radius) {
+        const out = new Uint8Array(width * height);
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                let solid = true;
+                outer: for (let dy = -radius; dy <= radius; dy++) {
+                    const ny = y + dy;
+                    if (ny < 0 || ny >= height) {
+                        solid = false;
+                        break;
+                    }
+                    for (let dx = -radius; dx <= radius; dx++) {
+                        const nx = x + dx;
+                        if (nx < 0 || nx >= width || mask[ny * width + nx] !== 255) {
+                            solid = false;
+                            break outer;
+                        }
+                    }
+                }
+                out[y * width + x] = solid ? 255 : 0;
+            }
+        }
+        return out;
+    }
+
+    dilateMask(mask, width, height, radius) {
+        const out = new Uint8Array(width * height);
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                let found = false;
+                outer: for (let dy = -radius; dy <= radius; dy++) {
+                    const ny = y + dy;
+                    if (ny < 0 || ny >= height) continue;
+                    for (let dx = -radius; dx <= radius; dx++) {
+                        const nx = x + dx;
+                        if (nx < 0 || nx >= width) continue;
+                        if (mask[ny * width + nx] === 255) {
+                            found = true;
+                            break outer;
+                        }
+                    }
+                }
+                out[y * width + x] = found ? 255 : 0;
+            }
+        }
+        return out;
+    }
+
+    findBlobs(mask, width, height, minArea, maxArea) {
+        const visited = new Uint8Array(width * height);
+        const blobs = [];
+        for (let y = 0; y < height; y++) {
+            for (let x = 0; x < width; x++) {
+                const idx = y * width + x;
+                if (mask[idx] !== 255 || visited[idx]) continue;
+                const queue = [idx];
+                visited[idx] = 1;
+                let minX = x, maxX = x, minY = y, maxY = y, count = 0;
+                while (queue.length) {
+                    const cur = queue.shift();
+                    const cx = cur % width;
+                    const cy = (cur / width) | 0;
+                    count++;
+                    if (cx < minX) minX = cx;
+                    if (cx > maxX) maxX = cx;
+                    if (cy < minY) minY = cy;
+                    if (cy > maxY) maxY = cy;
+                    const neighbors = [cur - 1, cur + 1, cur - width, cur + width];
+                    for (const n of neighbors) {
+                        if (n < 0 || n >= width * height || visited[n] || mask[n] !== 255) continue;
+                        visited[n] = 1;
+                        queue.push(n);
+                    }
+                }
+                if (count >= minArea && count <= maxArea) {
+                    blobs.push({
+                        x: minX,
+                        y: minY,
+                        w: maxX - minX + 1,
+                        h: maxY - minY + 1,
+                        cx: Math.round((minX + maxX) / 2),
+                        cy: Math.round((minY + maxY) / 2)
+                    });
+                }
+            }
+        }
+        return blobs;
+    }
+
+    matchBlobs(prevTrails, centroids) {
+        const updated = {};
+        const used = new Set();
+        const ids = Object.keys(prevTrails).map(id => parseInt(id, 10));
+        for (const [cx, cy] of centroids) {
+            let bestId = null;
+            let bestDist = 60;
+            for (const id of ids) {
+                if (used.has(id)) continue;
+                const trail = prevTrails[id];
+                if (!trail.length) continue;
+                const last = trail[trail.length - 1];
+                const d = Math.hypot(cx - last.x, cy - last.y);
+                if (d < bestDist) {
+                    bestDist = d;
+                    bestId = id;
+                }
+            }
+            if (bestId !== null) {
+                used.add(bestId);
+                const trail = prevTrails[bestId].slice();
+                trail.push({ x: cx, y: cy });
+                if (trail.length > 40) trail.shift();
+                updated[bestId] = trail;
+            } else {
+                const nextId = this._blobState.nextId++;
+                updated[nextId] = [{ x: cx, y: cy }];
+            }
+        }
+        return updated;
+    }
+
+    applyVideoEffect(frame, effect, { bass, mids, highs, avg }) {
+        const data = frame.data;
+        const width = frame.width;
+        const height = frame.height;
+        const total = data.length;
+        const amount = 1 + Math.round(avg * 5);
+
+        switch (effect) {
+            case 'negative':
+                for (let i = 0; i < total; i += 4) {
+                    data[i] = 255 - data[i];
+                    data[i + 1] = 255 - data[i + 1];
+                    data[i + 2] = 255 - data[i + 2];
+                }
+                break;
+            case 'mirror':
+                for (let y = 0; y < height; y++) {
+                    const row = y * width * 4;
+                    for (let x = 0; x < width / 2; x++) {
+                        const left = row + x * 4;
+                        const right = row + (width - x - 1) * 4;
+                        data[right] = data[left];
+                        data[right + 1] = data[left + 1];
+                        data[right + 2] = data[left + 2];
+                    }
+                }
+                break;
+            case 'flip':
+                for (let y = 0; y < height / 2; y++) {
+                    const top = y * width * 4;
+                    const bottom = (height - y - 1) * width * 4;
+                    for (let x = 0; x < width * 4; x++) {
+                        const tmp = data[top + x];
+                        data[top + x] = data[bottom + x];
+                        data[bottom + x] = tmp;
+                    }
+                }
+                break;
+            case 'edge':
+                this.effectEdge(frame, Math.max(10, 20 - Math.round(avg * 10)));
+                break;
+            case 'posterize':
+                for (let i = 0; i < total; i += 4) {
+                    data[i] = Math.floor(data[i] / 32) * 32 + 16;
+                    data[i + 1] = Math.floor(data[i + 1] / 32) * 32 + 16;
+                    data[i + 2] = Math.floor(data[i + 2] / 32) * 32 + 16;
+                }
+                break;
+            case 'sepia':
+                for (let i = 0; i < total; i += 4) {
+                    const r = data[i], g = data[i + 1], b = data[i + 2];
+                    data[i] = Math.min(255, (r * 0.393) + (g * 0.769) + (b * 0.189));
+                    data[i + 1] = Math.min(255, (r * 0.349) + (g * 0.686) + (b * 0.168));
+                    data[i + 2] = Math.min(255, (r * 0.272) + (g * 0.534) + (b * 0.131));
+                }
+                break;
+            case 'randomOffset':
+                for (let i = 0; i < total; i += 4) {
+                    const offset = ((Math.floor(Math.random() * amount) - amount / 2) * 4) + ((Math.floor(Math.random() * amount) - amount / 2) * width * 4);
+                    const j = Math.min(total - 4, Math.max(0, i + offset));
+                    data[i] = data[j];
+                    data[i + 1] = data[j + 1];
+                    data[i + 2] = data[j + 2];
+                }
+                break;
+            case 'feedback':
+                // Feedback mode is handled in renderVideo by blending previous frames.
+                break;
+            case 'edgeAlt':
+                this.effectEdgeAlt(frame, Math.max(8, 16 - Math.round(avg * 10)));
+                break;
+            case 'scanLines':
+                for (let y = 0; y < height; y++) {
+                    if (y % 2 !== 0) {
+                        for (let x = 0; x < width; x++) {
+                            const idx = (y * width + x) * 4;
+                            data[idx] = data[idx] * 0.6;
+                            data[idx + 1] = data[idx + 1] * 0.6;
+                            data[idx + 2] = data[idx + 2] * 0.6;
+                        }
+                    }
+                }
+                break;
+            case 'rgbShift':
+                const radius = 1 + Math.round(highs * 4);
+                const copy = new Uint8ClampedArray(data);
+                for (let y = 0; y < height; y++) {
+                    for (let x = 0; x < width; x++) {
+                        const idx = (y * width + x) * 4;
+                        const rr = Math.min(width - 1, Math.max(0, x - radius));
+                        const bb = Math.min(width - 1, Math.max(0, x + radius));
+                        const ridx = (y * width + rr) * 4;
+                        const bidx = (y * width + bb) * 4;
+                        data[idx] = copy[ridx];
+                        data[idx + 1] = copy[idx + 1];
+                        data[idx + 2] = copy[bidx + 2];
+                    }
+                }
+                break;
+            default:
+                return;
+        }
+    }
+effectEdge(frame, threshold) {
+        const data = frame.data;
+        const width = frame.width;
+        for (let i = 0; i < data.length; i += 4) {
+            const cur = Math.round((data[i] + data[i + 1] + data[i + 2]) / 3);
+            const prev = i >= 4 ? Math.round((data[i - 4] + data[i - 3] + data[i - 2]) / 3) : cur;
+            const above = i >= width * 4 ? Math.round((data[i - width * 4] + data[i - width * 4 + 1] + data[i - width * 4 + 2]) / 3) : cur;
+            const edge = Math.abs(cur - prev) + Math.abs(cur - above);
+            const val = edge > threshold ? 255 : 0;
+            data[i] = val;
+            data[i + 1] = 0;
+            data[i + 2] = 0;
+        }
+    }
+
+    effectEdgeAlt(frame, threshold) {
+        const data = frame.data;
+        const width = frame.width;
+        const height = frame.height;
+        const copy = new Uint8ClampedArray(data);
+        const kernel = [-1, -1, -1, -1, 8, -1, -1, -1, -1];
+
+        for (let y = 1; y < height - 1; y++) {
+            for (let x = 1; x < width - 1; x++) {
+                const base = (y * width + x) * 4;
+                let sum = 0;
+                let k = 0;
+                for (let ky = -1; ky <= 1; ky++) {
+                    for (let kx = -1; kx <= 1; kx++) {
+                        const idx = ((y + ky) * width + (x + kx)) * 4;
+                        const gray = Math.round((copy[idx] + copy[idx + 1] + copy[idx + 2]) / 3);
+                        sum += gray * kernel[k++];
+                    }
+                }
+                const v = sum > threshold ? 255 : 0;
+                data[base] = v;
+                data[base + 1] = 0;
+                data[base + 2] = 0;
+            }
+        }
+    }
+
+    render(bass, mids, highs, avg, time, dt = 1 / 60) {
+        const ctx = this.ctx;
+        const w = this.canvas.width;
+        const h = this.canvas.height;
+
+        // Keep the particle canvas transparent when no effects are active so
+        // the original Are.na/video overlay remains visible underneath it.
+        ctx.clearRect(0, 0, w, h);
+
+        const inputVideo = document.getElementById('videoSource');
+        const hasWebcam = !!(inputVideo && inputVideo.readyState >= 2 && inputVideo.srcObject);
+        const effects = window.CustomLiveCode?.getVideoEffects?.() || [];
+
+        if (effects.length) {
+            // Effects run on the WHOLE scene: arena video + webcam + particles
+            this.renderWithEffects(effects, hasWebcam ? inputVideo : null, { bass, mids, highs, avg, time, dt });
+            return;
+        }
+
+        if (hasWebcam) this.renderVideo(inputVideo, bass, mids, highs, avg, time);
+        this.drawParticles(ctx, w, h, 1.5, dt);
+    }
+
+    // Draw a <video> into ctx the way CSS object-fit: cover would, at the element's current opacity.
+    _drawCover(tctx, v, W, H) {
+        const op = parseFloat(getComputedStyle(v).opacity);
+        if (!(op > 0.01) || v.readyState < 2 || !v.videoWidth) return;
+        const s = Math.max(W / v.videoWidth, H / v.videoHeight);
+        const sw = W / s, sh = H / s;
+        tctx.globalAlpha = op;
+        tctx.drawImage(v, (v.videoWidth - sw) / 2, (v.videoHeight - sh) / 2, sw, sh, 0, 0, W, H);
+        tctx.globalAlpha = 1;
+    }
+
+    renderWithEffects(effects, webcam, { bass, mids, highs, avg, time, dt }) {
+        const fw = this.fxCanvas.width;
+        const fh = this.fxCanvas.height;
+        const fctx = this.fxCtx;
+        const W = this.canvas.width;
+        const H = this.canvas.height;
+        const dvdActive = effects.includes('dvd');
+        const hasFeedback = effects.includes('feedback');
+
+        // 1. build the composite: background -> arena video(s) -> webcam -> particles
+        fctx.globalAlpha = 1;
+        fctx.fillStyle = document.body.classList.contains('light-mode') ? '#ffffff' : '#0c0c0c';
+        fctx.fillRect(0, 0, fw, fh);
+        for (const v of document.querySelectorAll('.video-overlay')) this._drawCover(fctx, v, fw, fh);
+        if (webcam) fctx.drawImage(webcam, 0, 0, fw, fh);
+        this.drawParticles(fctx, fw, fh, 1.5, dt);
+
+        // 2. run the effects on the composite
+        const raw = fctx.getImageData(0, 0, fw, fh);
+        if (!this._frameBuf || this._frameBuf.width !== fw || this._frameBuf.height !== fh) {
+            this._frameBuf = new ImageData(fw, fh);   // reused every frame to avoid big allocations
+        }
+        const frame = this._frameBuf;
+        frame.data.set(raw.data);
+        this.applyVideoEffects(frame, effects, { bass, mids, highs, avg, time });
+        if (dvdActive) this.rawCtx.putImageData(raw, 0, 0);
+        fctx.putImageData(frame, 0, 0);
+
+        if (effects.includes('blob')) this.renderBlobTracking(fctx, raw);
+
+        // 3. present
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.globalAlpha = 1;
+        if (dvdActive) {
+            ctx.fillStyle = '#000';
+            ctx.fillRect(0, 0, W, H);
+        } else {
+            ctx.drawImage(this.fxCanvas, 0, 0, W, H);
+        }
+        if (hasFeedback) {
+            const b = this.feedbackCtx;
+            b.globalAlpha = 0.65;
+            b.drawImage(this.feedbackCanvas, 0, 0, fw, fh);
+            b.globalAlpha = 0.08 + avg * 0.14;
+            b.drawImage(this.fxCanvas, 0, 0, fw, fh);
+            b.globalAlpha = 1;
+            ctx.globalAlpha = Math.min(1, 0.55 + avg * 0.4);
+            ctx.drawImage(this.feedbackCanvas, 0, 0, W, H);
+            ctx.globalAlpha = 1;
+        }
+        ctx.restore();
+
+        // bouncing DVD window: a tinted miniature of the raw (un-effected) scene
+        if (dvdActive) {
+            if (!this._dvd) {
+                this._dvd = { x: 20, y: 20, xspeed: 6, yspeed: 6, w: 100, h: 60, color: 'rgb(255,255,255)' };
+            }
+            const d = this._dvd;
+            d.w = Math.max(100, Math.floor(fw * 0.25));
+            d.h = Math.max(60, Math.floor(fh * 0.18));
+            d.x += d.xspeed; d.y += d.yspeed;
+            let hit = false;
+            if (d.x + d.w >= fw) { d.x = fw - d.w; d.xspeed *= -1; hit = true; }
+            if (d.x <= 0) { d.x = 0; d.xspeed *= -1; hit = true; }
+            if (d.y + d.h >= fh) { d.y = fh - d.h; d.yspeed *= -1; hit = true; }
+            if (d.y <= 0) { d.y = 0; d.yspeed *= -1; hit = true; }
+            if (hit) {
+                d.color = `rgb(${Math.floor(Math.random() * 255)},${Math.floor(Math.random() * 255)},${Math.floor(Math.random() * 255)})`;
+            }
+            fctx.save();
+            fctx.beginPath();
+            fctx.rect(d.x, d.y, d.w, d.h);
+            fctx.clip();
+            fctx.drawImage(this.rawCanvas, 0, 0, fw, fh, d.x, d.y, d.w, d.h);
+            fctx.globalCompositeOperation = 'source-atop';
+            fctx.fillStyle = d.color;
+            fctx.globalAlpha = 0.35;
+            fctx.fillRect(d.x, d.y, d.w, d.h);
+            fctx.restore();
+
+            const sx = W / fw, sy = H / fh;
+            ctx.drawImage(this.fxCanvas, d.x, d.y, d.w, d.h,
+                Math.round(d.x * sx), Math.round(d.y * sy), Math.round(d.w * sx), Math.round(d.h * sy));
+        }
+    }
+
+    // Steps every particle and draws it into tctx (tw x th) with a square of `size` px.
+    drawParticles(tctx, tw, th, size, dt = 1 / 60) {
+        // Brownian scaling: displacement grows with the square root of elapsed time.
+        // Normalised to 60 fps, so at 60 fps this factor is exactly 1.
+        const stepScale = Math.sqrt(dt * 60);
+        const m = params.m;
+        const n = params.n;
+        const a = params.a;
+        const b = params.b;
+        const vibStr = params.vibrationStrength;
+        const pi = Math.PI;
+
+        const chladni = (x, y) =>
+            a * Math.sin(pi * n * x) * Math.sin(pi * m * y) +
+            b * Math.sin(pi * m * x) * Math.sin(pi * n * y);
+
+        // `opacity` is controlled by the live-code parameter and applies only
+        // to particles, leaving the video layer visible underneath.
+        const particleOpacity = Math.max(0, Math.min(1, Number(params.opacity) || 0));
+        if (params.colorMix === "white") {
+            tctx.fillStyle = `rgba(255, 255, 255, ${particleOpacity})`;
+        } else {
+            const rVal = Math.floor((Math.sin(params.colorMix * pi) * 0.5 + 0.5) * 255);
+            const gVal = Math.floor((Math.sin(params.colorMix * pi + 2) * 0.5 + 0.5) * 255);
+            const bVal = Math.floor((Math.sin(params.colorMix * pi + 4) * 0.5 + 0.5) * 255);
+            tctx.fillStyle = `rgba(${rVal}, ${gVal}, ${bVal}, ${particleOpacity})`;
+        }
+
+        const qd = window.quantumDrive;
+        const rnd = (qd && qd.useRandom && qd.pool) ? () => qd.rand() : Math.random;
+        for (let p of this.particles) {
+            const eq = chladni(p.x, p.y);
+            const amp = Math.max(0.001, vibStr * Math.abs(eq)) * stepScale;
+
+            p.x += (rnd() - 0.5) * amp * 2;
+            p.y += (rnd() - 0.5) * amp * 2;
+
+            if (p.x <= 0) p.x = 0;
+            if (p.x >= 1) p.x = 1;
+            if (p.y <= 0) p.y = 0;
+            if (p.y >= 1) p.y = 1;
+
+            tctx.fillRect(p.x * tw, p.y * th, size, size);
+        }
+    }
+}
+
+window.renderer = new Renderer(document.getElementById('mainCanvas'));
+
+// ─── BEAT DETECTOR ────────────────────────────────────────────────────────
+class BeatDetector {
+    constructor() { this.bpm=120; this.ms=500; this.last=0; this.taps=[]; this.active=false; }
+    setBPM(b) { this.bpm=b; this.ms=(60/b)*1000; }
+    tap() {
+        const now=Date.now(); this.taps.push(now);
+        if(this.taps.length>4) this.taps.shift();
+        if(this.taps.length>1){
+            let tot=0;
+            for(let i=1;i<this.taps.length;i++) tot+=this.taps[i]-this.taps[i-1];
+            const b=Math.round(60000/(tot/(this.taps.length-1)));
+            this.setBPM(b); return b;
+        }
+        return this.bpm;
+    }
+    isBeat() { const now=Date.now(); if(now-this.last>=this.ms*0.8){this.last=now;return true;} return false; }
+}
+
+// ─── SPECTRUM ─────────────────────────────────────────────────────────────
+const spectrumEl = document.getElementById('spectrum');
+const NUM_BARS = 48;
+const bars = [];
+for (let i = 0; i < NUM_BARS; i++) {
+    const b = document.createElement('div');
+    b.className = 'spectrum-bar'; b.style.height = '2px'; b.style.opacity = '0.12';
+    spectrumEl.appendChild(b); bars.push(b);
+}
+
+function updateSpectrum(analyzerData) {
+    if (!analyzerData) { bars.forEach(b => { b.style.height='2px'; b.style.opacity='0.12'; }); return; }
+    const step = Math.floor(analyzerData.length / NUM_BARS);
+    for (let i = 0; i < NUM_BARS; i++) {
+        const val = analyzerData[i * step] / 255;
+        bars[i].style.height  = Math.max(2, val * 56) + 'px';
+        bars[i].style.opacity = (0.1 + val * 0.75).toFixed(2);
+    }
+}
+
+// ─── DRAG & RESIZE LOGIC ──────────────────────────────────────────────────
+const liveCodeContainer = document.getElementById('liveCodeContainer');
+const liveCodeTextarea  = document.getElementById('liveCodeOverlay');
+const toggleBtn         = document.getElementById('toggleLiveCode');
+let action = null; 
+
+function getRect() {
+    const computed = liveCodeContainer.getBoundingClientRect();
+    return { left: liveCodeContainer.offsetLeft, top: liveCodeContainer.offsetTop, width: computed.width, height: computed.height };
+}
+
+function applyGeometry(left, top, width, height) {
+    const maxW = window.innerWidth  - (controlPanel.classList.contains('collapsed') ? 0 : 320) - 4;
+    const maxH = window.innerHeight - 8;
+    const minW = 220, minH = 120;
+    width  = Math.max(minW, Math.min(maxW, width));
+    height = Math.max(minH, Math.min(maxH, height));
+    left   = Math.max(0, Math.min(window.innerWidth - (controlPanel.classList.contains('collapsed') ? 0 : 320) - width, left));
+    top    = Math.max(0, Math.min(window.innerHeight - height, top));
+    liveCodeContainer.style.left = left + 'px';
+    liveCodeContainer.style.top  = top + 'px';
+    liveCodeContainer.style.width  = width + 'px';
+    liveCodeContainer.style.height = height + 'px';
+}
+
+(function initPos() {
+    const r = liveCodeContainer.getBoundingClientRect();
+    liveCodeContainer.style.bottom = 'auto';
+    liveCodeContainer.style.left   = r.left   + 'px';
+    liveCodeContainer.style.top    = r.top    + 'px';
+    liveCodeContainer.style.width  = r.width  + 'px';
+    liveCodeContainer.style.height = r.height + 'px';
+})();
+
+document.getElementById('liveCodeHeader').addEventListener('mousedown', e => {
+    if (e.target === toggleBtn) return;
+    const r = getRect();
+    action = { type:'drag', startX:e.clientX, startY:e.clientY, startLeft:r.left, startTop:r.top, startW:r.width, startH:r.height };
+    e.preventDefault();
+});
+
+document.querySelectorAll('.resize-handle').forEach(handle => {
+    handle.addEventListener('mousedown', e => {
+        const r = getRect();
+        action = { type:'resize', dir:handle.dataset.dir, startX:e.clientX, startY:e.clientY, startLeft:r.left, startTop:r.top, startW:r.width, startH:r.height };
+        e.preventDefault(); e.stopPropagation();
+    });
+});
+
+document.addEventListener('mousemove', e => {
+    if (!action) return;
+    const dx = e.clientX - action.startX, dy = e.clientY - action.startY;
+    if (action.type === 'drag') {
+        applyGeometry(action.startLeft + dx, action.startTop + dy, action.startW, action.startH);
+        return;
+    }
+    const dir = action.dir;
+    let { startLeft:l, startTop:t, startW:w, startH:h } = action;
+    let newL=l, newT=t, newW=w, newH=h;
+
+    if (dir.includes('e')) newW = w + dx;
+    if (dir.includes('s')) newH = h + dy;
+    if (dir.includes('w')) { newW = w - dx; newL = l + dx; }
+    if (dir.includes('n')) { newH = h - dy; newT = t + dy; }
+    applyGeometry(newL, newT, newW, newH);
+});
+
+document.addEventListener('mouseup', () => { action = null; });
+toggleBtn.addEventListener('click', () => { liveCodeContainer.style.display = liveCodeContainer.style.display === 'none' ? 'flex' : 'none'; });
+
+document.addEventListener('keydown', e => {
+    if (e.key === 'Escape' && document.activeElement === liveCodeTextarea) { liveCodeContainer.style.display = 'none'; }
+    if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key === 'E') {
+        e.preventDefault(); liveCodeContainer.style.display = liveCodeContainer.style.display === 'none' ? 'flex' : 'none';
+    }
+});
+
+// ─── MAIN ─────────────────────────────────────────────────────────────────
+const canvas   = document.getElementById('mainCanvas');
+const videoSource = document.getElementById('videoSource');
+const videoInputSelect = document.getElementById('videoInputSelect');
+const refreshVideoDevicesBtn = document.getElementById('refreshVideoDevicesBtn');
+const startVideoBtn = document.getElementById('startVideoBtn');
+let currentVideoInputStream = null;
+
+const analyzer = new AudioAnalyzer();
+const renderer = window.renderer;
+const beat     = new BeatDetector();
+
+async function listVideoInputs() {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.enumerateDevices) {
+        showToast('video device enumeration not supported');
+        return;
+    }
+
+    try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        const videoInputs = devices.filter(device => device.kind === 'videoinput');
+        const current = videoInputSelect.value || '';
+
+        videoInputSelect.innerHTML = '<option value="">No Video</option>';
+        videoInputs.forEach((device, index) => {
+            const option = document.createElement('option');
+            option.value = device.deviceId;
+            option.textContent = device.label || `Camera ${index + 1}`;
+            videoInputSelect.appendChild(option);
+        });
+
+        if (current && [...videoInputs].some(device => device.deviceId === current)) {
+            videoInputSelect.value = current;
+        }
+    } catch (err) {
+        showToast('unable to list cameras');
+    }
+}
+
+function stopVideoInput() {
+    if (currentVideoInputStream) {
+        currentVideoInputStream.getTracks().forEach(track => track.stop());
+        currentVideoInputStream = null;
+    }
+    if (videoSource) {
+        videoSource.pause();
+        videoSource.srcObject = null;
+    }
+}
+
+async function attachVideoInput(deviceId) {
+    stopVideoInput();
+
+    let constraints;
+    if (deviceId === undefined) {
+        constraints = { video: true, audio: false };
+    } else if (!deviceId) {
+        return;
+    } else {
+        constraints = { video: { deviceId: { exact: deviceId }, width: { ideal: 1280 }, height: { ideal: 720 } }, audio: false };
+    }
+
+    try {
+        const stream = await navigator.mediaDevices.getUserMedia(constraints);
+        currentVideoInputStream = stream;
+        videoSource.srcObject = stream;
+        await videoSource.play();
+        showToast('live camera active');
+        await listVideoInputs();
+        if (deviceId === undefined && videoInputSelect.options.length > 1) {
+            videoInputSelect.value = videoInputSelect.options[1].value;
+        }
+    } catch (err) {
+        showToast('camera error: ' + err.message);
+        if (deviceId !== undefined) {
+            videoInputSelect.value = '';
+        }
+    }
+}
+
+navigator.mediaDevices?.addEventListener?.('devicechange', listVideoInputs);
+refreshVideoDevicesBtn.addEventListener('click', listVideoInputs);
+startVideoBtn.addEventListener('click', () => attachVideoInput(videoInputSelect.value || undefined));
+videoInputSelect.addEventListener('change', e => {
+    if (!e.target.value) {
+        stopVideoInput();
+        return;
+    }
+    attachVideoInput(e.target.value);
+});
+
+listVideoInputs();
+
+document.getElementById('startAudioBtn').addEventListener('click', () => {
+    analyzer.start(document.getElementById('audioSourceSelect').value);
+});
+document.getElementById('bpm').addEventListener('input', e => {
+    document.getElementById('bpmValue').textContent = e.target.value;
+    beat.setBPM(parseInt(e.target.value));
+});
+document.getElementById('tapBeatBtn').addEventListener('click', () => {
+    const bpm = beat.tap();
+    document.getElementById('bpm').value = bpm;
+    document.getElementById('bpmValue').textContent = bpm;
+    const btn = document.getElementById('tapBeatBtn');
+    btn.classList.add('is-active');
+    setTimeout(() => btn.classList.remove('is-active'), 100);
+});
+document.getElementById('triggerBeatBtn').addEventListener('click', () => {
+    beat.active = !beat.active;
+    const btn = document.getElementById('triggerBeatBtn');
+    btn.textContent = beat.active ? 'stop trigger' : 'trigger';
+    btn.classList.toggle('is-active', beat.active);
+});
+
+// ─── DUAL LAYER VIDEO SEAMLESS CROSSFADER ─────────────────────────────────
+const videoA = document.getElementById('videoLayerA');
+const videoB = document.getElementById('videoLayerB');
+let activeVideo = videoA;
+let videoIsPlaying = false;
+
+document.getElementById('videoOpacity').addEventListener('input', e => {
+    const opacity = parseFloat(e.target.value);
+    document.getElementById('videoOpacityValue').textContent = opacity.toFixed(2);
+    if (videoIsPlaying) activeVideo.style.opacity = opacity;
+});
+
+function assignVideoSource(url) {
+    const nextVideo = activeVideo === videoA ? videoB : videoA;
+    const targetOpacity = parseFloat(document.getElementById('videoOpacity').value);
+    nextVideo.src = url;
+    nextVideo.load();
+    nextVideo.oncanplaythrough = () => {
+        nextVideo.oncanplaythrough = null;
+        if (!videoIsPlaying) {
+            activeVideo = nextVideo;
+            return;
+        }
+        nextVideo.play().then(() => {
+            nextVideo.style.opacity = targetOpacity;
+            activeVideo.style.opacity = 0;
+            const oldVideo = activeVideo;
+            setTimeout(() => {
+                if (activeVideo !== oldVideo) oldVideo.pause();
+            }, 800);
+            activeVideo = nextVideo;
+        }).catch(error => showToast('crossfade play error: ' + error.message));
+    };
+}
+
+document.getElementById('loadVideoBtn').addEventListener('click', () => {
+    const url = document.getElementById('videoUrl').value.trim();
+    if (!url) {
+        showToast('paste a video url first');
+        return;
+    }
+    videoIsPlaying = true;
+    assignVideoSource(url);
+});
+
+// ─── ARE.NA BOARD STORAGE INTEGRATION ────────────────────────────────────
+document.getElementById('loadArenaBtn').addEventListener('click', async () => {
+    let slug = document.getElementById('arenaChannel').value.trim();
+    if (!slug) {
+        showToast('enter an are.na channel slug or full url');
+        return;
+    }
+    if (slug.includes('are.na/')) {
+        const parts = slug.split('/');
+        slug = parts[parts.length - 1] || parts[parts.length - 2];
+    }
+    try {
+        const response = await fetch(`https://api.are.na/v2/channels/${slug}/contents?per=100&cache_bust=${Date.now()}`);
+        if (!response.ok) throw new Error('board not found, or private channel context');
+        const data = await response.json();
+        const select = document.getElementById('arenaVideoSelect');
+        select.innerHTML = '<option value="">-- select are.na video --</option>';
+        let videoCount = 0;
+        for (const block of data.contents || []) {
+            const attachmentUrl = block.attachment?.url;
+            const attachmentType = block.attachment?.content_type || '';
+            const sourceUrl = block.source?.url;
+            const isVideoUrl = url => /\.(mp4|webm|mov|ogg)$/i.test(url || '');
+            const url = attachmentType.includes('video') || isVideoUrl(attachmentUrl)
+                ? attachmentUrl
+                : isVideoUrl(sourceUrl) ? sourceUrl : null;
+            if (!url) continue;
+            const option = document.createElement('option');
+            option.value = url;
+            option.textContent = block.title || `Video Asset #${block.id} (${block.class})`;
+            select.appendChild(option);
+            videoCount++;
+        }
+        select.style.display = videoCount ? 'block' : 'none';
+        showToast(videoCount ? `successfully loaded ${videoCount} compatible assets` : 'no direct playable video streams (.mp4/.webm) found on board');
+    } catch (error) {
+        showToast('are.na request failed: ' + error.message);
+    }
+});
+
+document.getElementById('arenaVideoSelect').addEventListener('change', event => {
+    if (!event.target.value) return;
+    videoIsPlaying = true;
+    assignVideoSource(event.target.value);
+});
+document.getElementById('playVideoBtn').addEventListener('click', () => {
+    if (!activeVideo.src) {
+        showToast('load a video source first');
+        return;
+    }
+    videoIsPlaying = true;
+    activeVideo.style.opacity = parseFloat(document.getElementById('videoOpacity').value);
+    activeVideo.play().catch(error => showToast('playback error: ' + error.message));
+});
+document.getElementById('stopVideoBtn').addEventListener('click', () => {
+    videoIsPlaying = false;
+    for (const video of [videoA, videoB]) {
+        video.pause();
+        video.currentTime = 0;
+        video.style.opacity = 0;
+    }
+});
+
+// ─── ANIMATION LOOP ───────────────────────────────────────────────────────
+let fps=0, frames=0, lastFPS=performance.now(), globalTime=0, lastFrame=performance.now();
+
+function animate() {
+    const now = performance.now();
+    // Real elapsed time, clamped so a background tab or a stall
+    // doesn't produce one giant step when the page resumes.
+    const dt = Math.min((now - lastFrame) / 1000, 0.1);
+    lastFrame = now;
+    globalTime += dt;
+    frames++;
+    if (now - lastFPS >= 1000) {
+        fps = frames; frames = 0; lastFPS = now;
+        document.getElementById('fps').textContent = fps;
+    }
+
+    const bass  = analyzer.bass;
+    const mids  = analyzer.mids;
+    const highs = analyzer.highs;
+    const avg   = analyzer.avg;
+
+    // quantum drive nudges m/n/a/b first, so live code can still override it
+    if (window.quantumDrive) window.quantumDrive.step(params, dt);
+
+    const liveCode = liveCodeTextarea.value;
+    if (liveCode.trim() && window.CustomLiveCode) {
+        window.CustomLiveCode.execute(liveCode, {
+            bass: bass,
+            mids: mids,
+            highs: highs,
+            avg: avg,
+            time: globalTime,
+            ...(window.quantumDrive ? window.quantumDrive.context() : {})
+        });
+    }
+
+    document.getElementById('bassLevel').textContent  = Math.round(bass  * 100);
+    document.getElementById('midsLevel').textContent  = Math.round(mids  * 100);
+    document.getElementById('highsLevel').textContent = Math.round(highs * 100);
+    document.getElementById('avgLevel').textContent   = Math.round(avg   * 100);
+
+    updateSpectrum(analyzer.running ? analyzer.data : null);
+    
+    renderer.render(bass, mids, highs, avg, globalTime, dt);
+
+    if (beat.active && beat.isBeat()) {
+        document.getElementById('beatDot').classList.add('on');
+        setTimeout(() => document.getElementById('beatDot').classList.remove('on'), 80);
+        if (activeVideo.src && activeVideo.src !== window.location.href) {
+            activeVideo.currentTime = 0;
+            activeVideo.play().catch(() => {});
+        }
+    }
+
+    requestAnimationFrame(animate);
+}
+
+animate();
+
+if (window.CustomLiveCode && typeof window.CustomLiveCode.init === 'function') {
+    window.CustomLiveCode.init();
+}
+
+// ─── QUANTUM DRIVE (Moth Quantum API) ─────────────────────────────────────
+(function () {
+    const keyEl = document.getElementById('mothKey');
+    const toggleBtn = document.getElementById('quantumToggleBtn');
+    const randBtn = document.getElementById('quantumRandBtn');
+    const paramBtn = document.getElementById('quantumParamBtn');
+    const statusEl = document.getElementById('quantumStatus');
+    try { keyEl.value = sessionStorage.getItem('moth_key') || ''; } catch (e) {}
+
+    toggleBtn.onclick = () => {
+        if (window.quantumDrive) {                       // stop
+            window.quantumDrive.stop();
+            window.quantumDrive = null;
+            toggleBtn.textContent = 'start';
+            toggleBtn.classList.remove('is-active');
+            statusEl.textContent = 'off';
+            return;
+        }
+        const k = keyEl.value.trim();
+        if (!k) { statusEl.textContent = 'enter api key first'; return; }
+        try { sessionStorage.setItem('moth_key', k); } catch (e) {}
+        const d = new QuantumDrive(new MothQuantum({ apiKey: k }));
+        d.useRandom   = randBtn.classList.contains('is-active');
+        d.driveParams = paramBtn.classList.contains('is-active');
+        d.onStatus = msg => { statusEl.textContent = msg; };
+        window.quantumDrive = d;
+        d.start();
+        toggleBtn.textContent = 'stop';
+        toggleBtn.classList.add('is-active');
+        statusEl.textContent = 'requesting quantum data...';
+    };
+    randBtn.onclick = () => {
+        randBtn.classList.toggle('is-active');
+        if (window.quantumDrive) window.quantumDrive.useRandom = randBtn.classList.contains('is-active');
+    };
+    paramBtn.onclick = () => {
+        paramBtn.classList.toggle('is-active');
+        if (window.quantumDrive) window.quantumDrive.driveParams = paramBtn.classList.contains('is-active');
+    };
+})();
+</script>
+</body>
+</html>
